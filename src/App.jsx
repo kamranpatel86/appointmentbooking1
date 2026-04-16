@@ -1,823 +1,983 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useRef } from "react";
 
-// ─── Dummy Data ───────────────────────────────────────────────────────────────
-const SERVICES = [
-  { id: 1, name: "General Consultation", duration: "30 mins", price: "$50", description: "A comprehensive one-on-one session to address your general health queries and concerns.", icon: "🩺", color: "from-blue-500 to-blue-600" },
-  { id: 2, name: "Deep Tissue Massage", duration: "60 mins", price: "$90", description: "Targeted muscle relief with firm pressure techniques to release chronic tension.", icon: "💆", color: "from-purple-500 to-purple-600" },
-  { id: 3, name: "Dental Checkup", duration: "45 mins", price: "$75", description: "Thorough oral examination, cleaning, and X-rays for a healthy smile.", icon: "🦷", color: "from-teal-500 to-teal-600" },
-  { id: 4, name: "Skin Care Therapy", duration: "50 mins", price: "$85", description: "Personalized facial treatment using premium products tailored to your skin type.", icon: "✨", color: "from-pink-500 to-pink-600" },
-  { id: 5, name: "Nutritional Counseling", duration: "40 mins", price: "$65", description: "Expert dietary advice and a personalized meal plan to achieve your wellness goals.", icon: "🥗", color: "from-green-500 to-green-600" },
-  { id: 6, name: "Mental Health Session", duration: "60 mins", price: "$100", description: "Confidential therapy session to manage stress, anxiety, and emotional well-being.", icon: "🧠", color: "from-indigo-500 to-indigo-600" },
-];
+// ─── Design Tokens ────────────────────────────────────────────────────────────
+const G = {
+  black: "#0a0a0a",
+  charcoal: "#1a1a1a",
+  dark: "#2a2a2a",
+  mid: "#6b6b6b",
+  light: "#d4c5a9",
+  beige: "#f5f0e8",
+  cream: "#faf8f5",
+  white: "#ffffff",
+  gold: "#c9a96e",
+  goldLight: "#e8d5b0",
+  goldDark: "#8a6f3e",
+};
 
-const PROVIDERS = [
-  { id: 1, name: "Dr. Anika Sharma", specialty: "General Physician", available: true, initials: "AS", color: "bg-blue-100 text-blue-700", serviceIds: [1, 5] },
-  { id: 2, name: "Marcus T. Wells", specialty: "Massage Therapist", available: true, initials: "MW", color: "bg-purple-100 text-purple-700", serviceIds: [2] },
-  { id: 3, name: "Dr. Priya Nair", specialty: "Dentist", available: false, initials: "PN", color: "bg-teal-100 text-teal-700", serviceIds: [3] },
-  { id: 4, name: "Sofia Mendes", specialty: "Skin Care Specialist", available: true, initials: "SM", color: "bg-pink-100 text-pink-700", serviceIds: [4] },
-  { id: 5, name: "James O'Brien", specialty: "Nutritionist", available: true, initials: "JO", color: "bg-green-100 text-green-700", serviceIds: [5, 1] },
-  { id: 6, name: "Dr. Lena Kovacs", specialty: "Psychologist", available: false, initials: "LK", color: "bg-indigo-100 text-indigo-700", serviceIds: [6] },
-];
+const css = String.raw;
 
-const TIME_SLOTS = ["09:00 AM","10:00 AM","11:00 AM","12:00 PM","02:00 PM","03:00 PM","04:00 PM","05:00 PM"];
-const UNAVAILABLE_SLOTS = ["11:00 AM", "02:00 PM"];
+// ─── Global Styles ────────────────────────────────────────────────────────────
+const GlobalStyle = () => (
+  <style>{css`
+    @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Jost:wght@200;300;400;500&display=swap');
 
-const STEPS = ["Service","Provider","Date & Time","Your Details","Confirm"];
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-// ─── Utility / Shared Components ─────────────────────────────────────────────
-function cn(...classes) { return classes.filter(Boolean).join(" "); }
+    html { scroll-behavior: smooth; }
 
-function useAnimatedMount() {
-  const [visible, setVisible] = useState(false);
-  useEffect(() => { const t = setTimeout(() => setVisible(true), 30); return () => clearTimeout(t); }, []);
-  return visible;
-}
+    body {
+      font-family: 'Jost', sans-serif;
+      background: ${G.cream};
+      color: ${G.charcoal};
+      font-weight: 300;
+      letter-spacing: 0.02em;
+      overflow-x: hidden;
+    }
 
-function FadeIn({ children, delay = 0, className = "" }) {
-  const v = useAnimatedMount();
+    ::selection { background: ${G.goldLight}; color: ${G.black}; }
+
+    h1, h2, h3, h4 {
+      font-family: 'Cormorant Garamond', serif;
+      font-weight: 400;
+      letter-spacing: 0.04em;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(30px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+
+    @keyframes scaleIn {
+      from { opacity: 0; transform: scale(0.94); }
+      to   { opacity: 1; transform: scale(1); }
+    }
+
+    @keyframes slideRight {
+      from { opacity: 0; transform: translateX(-20px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+
+    @keyframes checkDraw {
+      from { stroke-dashoffset: 60; }
+      to   { stroke-dashoffset: 0; }
+    }
+
+    @keyframes goldPulse {
+      0%, 100% { box-shadow: 0 0 0 0 ${G.gold}40; }
+      50%       { box-shadow: 0 0 0 12px ${G.gold}00; }
+    }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateX(40px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+
+    .fade-up    { animation: fadeUp 0.7s ease both; }
+    .fade-in    { animation: fadeIn 0.6s ease both; }
+    .scale-in   { animation: scaleIn 0.5s ease both; }
+    .slide-in   { animation: slideRight 0.5s ease both; }
+
+    .gold-line {
+      display: block;
+      width: 48px;
+      height: 1px;
+      background: ${G.gold};
+    }
+
+    .section-label {
+      font-family: 'Jost', sans-serif;
+      font-weight: 400;
+      font-size: 11px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: ${G.gold};
+    }
+  `}</style>
+);
+
+// ─── Toast ─────────────────────────────────────────────────────────────────────
+const Toast = ({ msg, onClose }) => {
+  useEffect(() => {
+    const t = setTimeout(onClose, 4000);
+    return () => clearTimeout(t);
+  }, []);
   return (
-    <div className={cn("transition-all duration-700", v ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6", className)}
-      style={{ transitionDelay: `${delay}ms` }}>
-      {children}
+    <div style={{
+      position: "fixed", bottom: 32, right: 32, zIndex: 9999,
+      background: G.charcoal, color: G.white,
+      padding: "16px 24px", display: "flex", alignItems: "center", gap: 12,
+      borderLeft: `3px solid ${G.gold}`, animation: "toastIn 0.4s ease both",
+      fontFamily: "'Jost', sans-serif", fontSize: 13, letterSpacing: "0.06em",
+      maxWidth: 320,
+    }}>
+      <span style={{ color: G.gold, fontSize: 18 }}>✦</span>
+      {msg}
+      <button onClick={onClose} style={{
+        marginLeft: "auto", background: "none", border: "none",
+        color: G.mid, cursor: "pointer", fontSize: 18, lineHeight: 1,
+      }}>×</button>
     </div>
   );
-}
+};
 
-function Button({ children, onClick, variant = "primary", className = "", disabled = false, type = "button" }) {
-  const base = "inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-medium text-sm transition-all duration-200 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-offset-2";
-  const variants = {
-    primary: "bg-gradient-to-r from-violet-600 to-indigo-600 text-white hover:from-violet-700 hover:to-indigo-700 shadow-md hover:shadow-lg focus:ring-violet-500",
-    outline: "border border-gray-300 text-gray-700 hover:bg-gray-50 focus:ring-gray-400",
-    ghost: "text-gray-600 hover:bg-gray-100 focus:ring-gray-400",
-    danger: "bg-red-50 text-red-600 border border-red-200 hover:bg-red-100 focus:ring-red-400",
-  };
-  return (
-    <button type={type} onClick={onClick} disabled={disabled} className={cn(base, variants[variant], className)}>
-      {children}
-    </button>
-  );
-}
-
-function Input({ label, type = "text", value, onChange, placeholder, error, required }) {
-  return (
-    <div className="flex flex-col gap-1">
-      {label && <label className="text-sm font-medium text-gray-700">{label}{required && <span className="text-red-500 ml-1">*</span>}</label>}
-      <input
-        type={type} value={value} onChange={onChange} placeholder={placeholder}
-        className={cn("w-full px-4 py-2.5 rounded-xl border text-sm bg-white transition-all duration-200 outline-none focus:ring-2 focus:ring-violet-400 focus:border-violet-400",
-          error ? "border-red-400 bg-red-50" : "border-gray-300 hover:border-gray-400")}
-      />
-      {error && <p className="text-xs text-red-500">{error}</p>}
-    </div>
-  );
-}
-
-function Textarea({ label, value, onChange, placeholder, error, required }) {
-  return (
-    <div className="flex flex-col gap-1">
-      {label && <label className="text-sm font-medium text-gray-700">{label}{required && <span className="text-red-500 ml-1">*</span>}</label>}
-      <textarea
-        value={value} onChange={onChange} placeholder={placeholder} rows={4}
-        className={cn("w-full px-4 py-2.5 rounded-xl border text-sm bg-white transition-all duration-200 outline-none focus:ring-2 focus:ring-violet-400 focus:border-violet-400 resize-none",
-          error ? "border-red-400 bg-red-50" : "border-gray-300 hover:border-gray-400")}
-      />
-      {error && <p className="text-xs text-red-500">{error}</p>}
-    </div>
-  );
-}
-
-function Card({ children, className = "", hover = false, selected = false }) {
-  return (
-    <div className={cn(
-      "bg-white rounded-2xl border transition-all duration-300",
-      hover && "cursor-pointer hover:-translate-y-1 hover:shadow-lg",
-      selected ? "border-violet-500 ring-2 ring-violet-200 shadow-md" : "border-gray-200 shadow-sm",
-      className
-    )}>
-      {children}
-    </div>
-  );
-}
-
-function Toast({ message, onClose }) {
-  useEffect(() => { const t = setTimeout(onClose, 3500); return () => clearTimeout(t); }, [onClose]);
-  return (
-    <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 bg-white border border-green-200 text-green-800 px-5 py-3 rounded-2xl shadow-xl animate-bounce-in">
-      <span className="text-lg">✅</span>
-      <span className="text-sm font-medium">{message}</span>
-      <button onClick={onClose} className="text-gray-400 hover:text-gray-600 ml-2 text-lg leading-none">&times;</button>
-    </div>
-  );
-}
-
-// ─── Navbar ───────────────────────────────────────────────────────────────────
-function Navbar({ page, setPage }) {
+// ─── Navbar ────────────────────────────────────────────────────────────────────
+const Navbar = ({ page, setPage }) => {
+  const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const links = ["home","services","providers","booking","contact"];
+
+  useEffect(() => {
+    const fn = () => setScrolled(window.scrollY > 40);
+    window.addEventListener("scroll", fn);
+    return () => window.removeEventListener("scroll", fn);
+  }, []);
+
+  const links = ["Home", "Services", "Providers", "Contact"];
 
   return (
-    <nav className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-gray-100 shadow-sm">
-      <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
-        <button onClick={() => setPage("home")} className="flex items-center gap-2 group">
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-violet-600 to-indigo-600 flex items-center justify-center text-white text-sm font-bold shadow-md">A</div>
-          <span className="font-bold text-gray-900 text-lg">AppoBook</span>
+    <nav style={{
+      position: "fixed", top: 0, left: 0, right: 0, zIndex: 1000,
+      transition: "all 0.4s ease",
+      background: scrolled ? "rgba(250,248,245,0.92)" : "transparent",
+      backdropFilter: scrolled ? "blur(12px)" : "none",
+      borderBottom: scrolled ? `1px solid ${G.goldLight}40` : "none",
+      padding: scrolled ? "14px 48px" : "22px 48px",
+    }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", maxWidth: 1200, margin: "0 auto" }}>
+        {/* Logo */}
+        <button onClick={() => setPage("home")} style={{ background: "none", border: "none", cursor: "pointer", display: "flex", flexDirection: "column", gap: 2 }}>
+          <span style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 22, letterSpacing: "0.12em", color: G.charcoal, fontWeight: 400 }}>AURUM</span>
+          <span style={{ fontFamily: "'Jost', sans-serif", fontSize: 9, letterSpacing: "0.28em", color: G.gold, textTransform: "uppercase" }}>Atelier & Spa</span>
         </button>
-        <div className="hidden md:flex items-center gap-1">
+
+        {/* Desktop Links */}
+        <div style={{ display: "flex", gap: 40, alignItems: "center" }}>
           {links.map(l => (
-            <button key={l} onClick={() => setPage(l)}
-              className={cn("px-4 py-2 rounded-xl text-sm font-medium capitalize transition-all",
-                page === l ? "bg-violet-50 text-violet-700" : "text-gray-600 hover:bg-gray-100 hover:text-gray-900")}>
-              {l === "booking" ? "Book Now" : l.charAt(0).toUpperCase() + l.slice(1)}
-            </button>
+            <button key={l} onClick={() => { setPage(l.toLowerCase()); setMenuOpen(false); }} style={{
+              background: "none", border: "none", cursor: "pointer",
+              fontFamily: "'Jost', sans-serif", fontSize: 11, fontWeight: 400,
+              letterSpacing: "0.2em", textTransform: "uppercase",
+              color: page === l.toLowerCase() ? G.gold : G.dark,
+              borderBottom: page === l.toLowerCase() ? `1px solid ${G.gold}` : "1px solid transparent",
+              paddingBottom: 2, transition: "all 0.2s ease",
+            }}>{l}</button>
           ))}
+          <button onClick={() => setPage("booking")} style={{
+            background: G.charcoal, color: G.white, border: "none",
+            padding: "10px 24px", cursor: "pointer",
+            fontFamily: "'Jost', sans-serif", fontSize: 11, letterSpacing: "0.2em",
+            textTransform: "uppercase", transition: "all 0.3s ease",
+            position: "relative", overflow: "hidden",
+          }}
+            onMouseEnter={e => { e.currentTarget.style.background = G.gold; }}
+            onMouseLeave={e => { e.currentTarget.style.background = G.charcoal; }}
+          >Book Now</button>
         </div>
-        <div className="hidden md:block">
-          <Button onClick={() => setPage("booking")}>Book Appointment</Button>
-        </div>
-        <button className="md:hidden p-2 rounded-xl hover:bg-gray-100" onClick={() => setMenuOpen(!menuOpen)}>
-          <div className={cn("w-5 h-0.5 bg-gray-700 mb-1.5 transition-all", menuOpen && "rotate-45 translate-y-2")} />
-          <div className={cn("w-5 h-0.5 bg-gray-700 mb-1.5 transition-all", menuOpen && "opacity-0")} />
-          <div className={cn("w-5 h-0.5 bg-gray-700 transition-all", menuOpen && "-rotate-45 -translate-y-2")} />
-        </button>
       </div>
-      {menuOpen && (
-        <div className="md:hidden bg-white border-t border-gray-100 px-4 py-3 flex flex-col gap-1">
-          {links.map(l => (
-            <button key={l} onClick={() => { setPage(l); setMenuOpen(false); }}
-              className={cn("w-full text-left px-4 py-2.5 rounded-xl text-sm font-medium capitalize transition-all",
-                page === l ? "bg-violet-50 text-violet-700" : "text-gray-600 hover:bg-gray-100")}>
-              {l === "booking" ? "Book Now" : l.charAt(0).toUpperCase() + l.slice(1)}
-            </button>
-          ))}
-        </div>
-      )}
     </nav>
   );
-}
+};
 
-// ─── Footer ───────────────────────────────────────────────────────────────────
-function Footer({ setPage }) {
+// ─── Hero ──────────────────────────────────────────────────────────────────────
+const Hero = ({ setPage }) => (
+  <section style={{
+    minHeight: "100vh", display: "flex", flexDirection: "column", justifyContent: "center",
+    alignItems: "center", textAlign: "center", padding: "120px 48px 80px",
+    background: `linear-gradient(170deg, ${G.white} 0%, ${G.beige} 100%)`,
+    position: "relative", overflow: "hidden",
+  }}>
+    {/* Background ornament */}
+    <div style={{
+      position: "absolute", top: "10%", right: "8%",
+      width: 400, height: 400, borderRadius: "50%",
+      border: `1px solid ${G.goldLight}60`, opacity: 0.5,
+    }} />
+    <div style={{
+      position: "absolute", bottom: "15%", left: "6%",
+      width: 260, height: 260, borderRadius: "50%",
+      border: `1px solid ${G.goldLight}60`, opacity: 0.4,
+    }} />
+
+    <span className="section-label fade-up" style={{ animationDelay: "0.1s" }}>Welcome to Aurum</span>
+    <span className="gold-line" style={{ margin: "18px auto" }} />
+
+    <h1 className="fade-up" style={{
+      fontSize: "clamp(52px, 9vw, 110px)", lineHeight: 1.02,
+      color: G.black, fontWeight: 300, marginTop: 8,
+      animationDelay: "0.25s", maxWidth: 900,
+    }}>
+      The Art of<br />
+      <em style={{ fontStyle: "italic", color: G.goldDark }}>Refined Care</em>
+    </h1>
+
+    <p className="fade-up" style={{
+      marginTop: 28, fontSize: 16, lineHeight: 1.9, color: G.mid,
+      maxWidth: 520, fontWeight: 300, animationDelay: "0.4s",
+    }}>
+      Where luxury meets wellness. Experience bespoke treatments crafted for those who appreciate the exceptional.
+    </p>
+
+    <div className="fade-up" style={{ marginTop: 52, display: "flex", gap: 20, flexWrap: "wrap", justifyContent: "center", animationDelay: "0.55s" }}>
+      <button onClick={() => setPage("booking")} style={{
+        background: G.charcoal, color: G.white, border: "none",
+        padding: "18px 48px", cursor: "pointer", fontSize: 12,
+        fontFamily: "'Jost', sans-serif", letterSpacing: "0.22em",
+        textTransform: "uppercase", transition: "all 0.35s ease",
+      }}
+        onMouseEnter={e => { e.currentTarget.style.background = G.gold; e.currentTarget.style.letterSpacing = "0.3em"; }}
+        onMouseLeave={e => { e.currentTarget.style.background = G.charcoal; e.currentTarget.style.letterSpacing = "0.22em"; }}
+      >Reserve Your Experience</button>
+
+      <button onClick={() => setPage("services")} style={{
+        background: "transparent", color: G.charcoal,
+        border: `1px solid ${G.charcoal}`, padding: "18px 48px",
+        cursor: "pointer", fontSize: 12,
+        fontFamily: "'Jost', sans-serif", letterSpacing: "0.22em",
+        textTransform: "uppercase", transition: "all 0.35s ease",
+      }}
+        onMouseEnter={e => { e.currentTarget.style.borderColor = G.gold; e.currentTarget.style.color = G.goldDark; }}
+        onMouseLeave={e => { e.currentTarget.style.borderColor = G.charcoal; e.currentTarget.style.color = G.charcoal; }}
+      >View Services</button>
+    </div>
+
+    {/* Stats row */}
+    <div className="fade-up" style={{
+      marginTop: 90, display: "flex", gap: 64, flexWrap: "wrap", justifyContent: "center",
+      borderTop: `1px solid ${G.goldLight}80`, paddingTop: 40, animationDelay: "0.7s",
+    }}>
+      {[["12+", "Years of Excellence"], ["3,000+", "Happy Clients"], ["24", "Expert Practitioners"]].map(([n, l]) => (
+        <div key={l} style={{ textAlign: "center" }}>
+          <div style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 38, fontWeight: 300, color: G.black }}>{n}</div>
+          <div style={{ fontSize: 11, letterSpacing: "0.18em", textTransform: "uppercase", color: G.mid, marginTop: 4 }}>{l}</div>
+        </div>
+      ))}
+    </div>
+  </section>
+);
+
+// ─── Services Overview (Home) ──────────────────────────────────────────────────
+const servicesData = [
+  { id: 1, name: "Royal Facial", icon: "◈", duration: "90 min", price: "$280", desc: "A deeply indulgent facial using rare botanical extracts. Tailored to your unique skin profile." },
+  { id: 2, name: "Gold Massage", icon: "◇", duration: "75 min", price: "$320", desc: "24-karat gold-infused therapy that releases tension and revives luminosity from within." },
+  { id: 3, name: "Silk Body Wrap", icon: "◉", duration: "60 min", price: "$240", desc: "Envelop yourself in warming silk minerals and antioxidant-rich clays for total renewal." },
+  { id: 4, name: "Scalp Ritual", icon: "◎", duration: "45 min", price: "$180", desc: "A ceremonial scalp treatment restoring balance, circulation, and profound relaxation." },
+  { id: 5, name: "Hydrotherapy", icon: "◑", duration: "60 min", price: "$260", desc: "Ancient water therapies modernized — alternating mineral pools to restore your vitality." },
+  { id: 6, name: "Bespoke Glow", icon: "◆", duration: "120 min", price: "$420", desc: "Our signature full-body experience combining facial, massage, and wrap into one journey." },
+];
+
+const ServiceCard = ({ s, onClick, minimal }) => {
+  const [hov, setHov] = useState(false);
   return (
-    <footer className="bg-gray-900 text-gray-400 mt-20">
-      <div className="max-w-6xl mx-auto px-4 py-12 grid grid-cols-1 md:grid-cols-3 gap-8">
-        <div>
-          <div className="flex items-center gap-2 mb-3">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-violet-600 to-indigo-600 flex items-center justify-center text-white text-sm font-bold">A</div>
-            <span className="font-bold text-white text-lg">AppoBook</span>
-          </div>
-          <p className="text-sm leading-relaxed">Modern appointment booking for modern lives. Simple, fast, and reliable.</p>
-        </div>
-        <div>
-          <p className="text-white font-semibold mb-3">Quick Links</p>
-          {["home","services","providers","booking","contact"].map(l => (
-            <button key={l} onClick={() => setPage(l)} className="block text-sm hover:text-white capitalize mb-1 transition-colors">{l === "booking" ? "Book Now" : l.charAt(0).toUpperCase() + l.slice(1)}</button>
-          ))}
-        </div>
-        <div>
-          <p className="text-white font-semibold mb-3">Contact</p>
-          <p className="text-sm">📍 123 Wellness Ave, Bengaluru</p>
-          <p className="text-sm mt-1">📞 +91 98765 43210</p>
-          <p className="text-sm mt-1">📧 hello@appobook.in</p>
-        </div>
+    <div onClick={onClick} onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)} style={{
+      background: G.white, border: `1px solid ${hov ? G.gold : G.goldLight}`,
+      padding: minimal ? "32px 28px" : "40px 36px",
+      cursor: "pointer", transition: "all 0.35s ease",
+      transform: hov ? "translateY(-6px) scale(1.01)" : "none",
+      boxShadow: hov ? `0 20px 60px ${G.gold}15` : "none",
+      position: "relative", overflow: "hidden",
+    }}>
+      {hov && <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 2, background: `linear-gradient(90deg, ${G.gold}, ${G.goldLight})` }} />}
+      <div style={{ fontSize: 26, color: G.gold, marginBottom: 18 }}>{s.icon}</div>
+      <h3 style={{ fontSize: 22, fontWeight: 400, color: G.black, marginBottom: 8 }}>{s.name}</h3>
+      <p style={{ fontSize: 12, color: G.mid, lineHeight: 1.8, marginBottom: 20 }}>{s.desc}</p>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <span style={{ fontSize: 11, letterSpacing: "0.15em", color: G.mid }}>{s.duration}</span>
+        <span style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 22, color: G.goldDark }}>{s.price}</span>
       </div>
-      <div className="border-t border-gray-800 py-4 text-center text-xs text-gray-600">© 2026 AppoBook. All rights reserved.</div>
-    </footer>
+      {onClick && (
+        <div style={{ marginTop: 20, fontSize: 11, letterSpacing: "0.18em", textTransform: "uppercase", color: hov ? G.gold : G.mid, transition: "color 0.2s" }}>
+          Book This →
+        </div>
+      )}
+    </div>
   );
-}
+};
 
-// ─── Home Page ────────────────────────────────────────────────────────────────
-function HomePage({ setPage }) {
+const HowItWorks = () => {
   const steps = [
-    { icon: "🔍", title: "Choose a Service", desc: "Browse our wide range of health & wellness services." },
-    { icon: "👤", title: "Pick a Provider", desc: "Select your preferred specialist from our expert team." },
-    { icon: "📅", title: "Book a Slot", desc: "Pick a convenient date and time that fits your schedule." },
-    { icon: "✅", title: "Get Confirmed", desc: "Receive an instant confirmation for your appointment." },
+    { n: "01", title: "Choose Your Experience", desc: "Browse our curated collection of treatments and select the one that speaks to you." },
+    { n: "02", title: "Select Your Practitioner", desc: "Choose from our team of certified specialists, each an expert in their craft." },
+    { n: "03", title: "Pick Your Moment", desc: "Select a date and time that aligns with your schedule and intentions." },
+    { n: "04", title: "Arrive & Surrender", desc: "We take care of everything. Simply arrive and allow yourself to be renewed." },
   ];
-
   return (
-    <div>
-      {/* Hero */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-violet-600 via-indigo-600 to-blue-600 text-white">
-        <div className="absolute inset-0 opacity-10">
-          {[...Array(20)].map((_, i) => (
-            <div key={i} className="absolute rounded-full bg-white"
-              style={{ width: Math.random()*80+20, height: Math.random()*80+20, top: `${Math.random()*100}%`, left: `${Math.random()*100}%`, opacity: Math.random()*0.3 }} />
-          ))}
+    <section style={{ padding: "120px 48px", background: G.charcoal }}>
+      <div style={{ maxWidth: 1100, margin: "0 auto" }}>
+        <div style={{ textAlign: "center", marginBottom: 80 }}>
+          <span className="section-label" style={{ color: G.gold }}>The Process</span>
+          <span className="gold-line" style={{ margin: "16px auto" }} />
+          <h2 style={{ fontSize: "clamp(36px, 5vw, 58px)", color: G.white, fontWeight: 300 }}>How It Works</h2>
         </div>
-        <div className="relative max-w-6xl mx-auto px-4 py-24 md:py-36 text-center">
-          <FadeIn>
-            <span className="inline-block bg-white/20 text-white text-xs font-semibold px-4 py-1.5 rounded-full mb-6 backdrop-blur-sm border border-white/30">
-              ✨ Your Health, Our Priority
-            </span>
-          </FadeIn>
-          <FadeIn delay={100}>
-            <h1 className="text-4xl md:text-6xl font-extrabold leading-tight mb-5">
-              Book Appointments<br />
-              <span className="text-yellow-300">Effortlessly</span>
-            </h1>
-          </FadeIn>
-          <FadeIn delay={200}>
-            <p className="text-lg md:text-xl text-white/80 max-w-2xl mx-auto mb-10">
-              Connect with top-rated health and wellness professionals in minutes. No waiting, no hassle — just care when you need it.
-            </p>
-          </FadeIn>
-          <FadeIn delay={300}>
-            <div className="flex flex-col sm:flex-row gap-3 justify-center">
-              <button onClick={() => setPage("booking")}
-                className="bg-white text-violet-700 font-bold px-8 py-3.5 rounded-2xl hover:bg-yellow-50 shadow-xl hover:shadow-2xl hover:-translate-y-0.5 transition-all duration-200 text-base">
-                Book Now →
-              </button>
-              <button onClick={() => setPage("services")}
-                className="bg-white/10 border border-white/30 text-white font-semibold px-8 py-3.5 rounded-2xl hover:bg-white/20 backdrop-blur-sm transition-all duration-200 text-base">
-                Explore Services
-              </button>
-            </div>
-          </FadeIn>
-        </div>
-      </section>
-
-      {/* Stats bar */}
-      <section className="bg-white border-b border-gray-100">
-        <div className="max-w-6xl mx-auto px-4 py-6 grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
-          {[["10K+","Appointments Booked"],["50+","Expert Providers"],["98%","Satisfaction Rate"],["24/7","Support Available"]].map(([num, label]) => (
-            <div key={label}>
-              <p className="text-2xl font-extrabold text-violet-700">{num}</p>
-              <p className="text-xs text-gray-500 mt-1">{label}</p>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 1, background: `${G.gold}20` }}>
+          {steps.map((s, i) => (
+            <div key={i} style={{ background: G.charcoal, padding: "48px 32px", position: "relative", overflow: "hidden" }}>
+              <div style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 72, color: `${G.gold}18`, position: "absolute", top: 16, right: 16, lineHeight: 1, fontWeight: 300 }}>{s.n}</div>
+              <div style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 18, color: G.gold, marginBottom: 16 }}>{s.n}</div>
+              <h4 style={{ fontSize: 20, color: G.white, fontWeight: 400, marginBottom: 12 }}>{s.title}</h4>
+              <p style={{ fontSize: 13, color: `${G.white}70`, lineHeight: 1.9 }}>{s.desc}</p>
             </div>
           ))}
         </div>
-      </section>
+      </div>
+    </section>
+  );
+};
 
-      {/* Services overview */}
-      <section className="max-w-6xl mx-auto px-4 py-20">
-        <FadeIn>
-          <div className="text-center mb-12">
-            <p className="text-violet-600 font-semibold text-sm mb-2">WHAT WE OFFER</p>
-            <h2 className="text-3xl md:text-4xl font-extrabold text-gray-900">Our Services</h2>
-            <p className="text-gray-500 mt-3 max-w-xl mx-auto">From routine checkups to specialized therapies — we've got every aspect of your wellness covered.</p>
-          </div>
-        </FadeIn>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {SERVICES.map((s, i) => (
-            <FadeIn key={s.id} delay={i * 60}>
-              <Card hover className="p-6 group">
-                <div className={cn("w-12 h-12 rounded-2xl bg-gradient-to-br flex items-center justify-center text-2xl mb-4 shadow-sm", s.color)}>
-                  {s.icon}
-                </div>
-                <h3 className="font-bold text-gray-900 mb-1">{s.name}</h3>
-                <p className="text-sm text-gray-500 mb-3 line-clamp-2">{s.description}</p>
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-gray-400">⏱ {s.duration}</span>
-                  <span className="text-sm font-bold text-violet-700">{s.price}</span>
-                </div>
-              </Card>
-            </FadeIn>
+// ─── Home Page ─────────────────────────────────────────────────────────────────
+const HomePage = ({ setPage, setBooking }) => (
+  <div>
+    <Hero setPage={setPage} />
+
+    {/* Services Preview */}
+    <section style={{ padding: "120px 48px", background: G.cream }}>
+      <div style={{ maxWidth: 1200, margin: "0 auto" }}>
+        <div style={{ textAlign: "center", marginBottom: 80 }}>
+          <span className="section-label">Our Offerings</span>
+          <span className="gold-line" style={{ margin: "16px auto" }} />
+          <h2 style={{ fontSize: "clamp(36px, 5vw, 58px)", color: G.black, fontWeight: 300 }}>Curated Treatments</h2>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 1, background: `${G.goldLight}50` }}>
+          {servicesData.slice(0, 3).map(s => (
+            <ServiceCard key={s.id} s={s} minimal onClick={() => { setBooking(b => ({ ...b, service: s })); setPage("booking"); }} />
           ))}
         </div>
-        <div className="text-center mt-10">
-          <Button onClick={() => setPage("services")}>View All Services</Button>
+        <div style={{ textAlign: "center", marginTop: 52 }}>
+          <button onClick={() => setPage("services")} style={{
+            background: "none", border: `1px solid ${G.charcoal}`, color: G.charcoal,
+            padding: "14px 40px", cursor: "pointer", fontFamily: "'Jost', sans-serif",
+            fontSize: 11, letterSpacing: "0.22em", textTransform: "uppercase", transition: "all 0.3s",
+          }}
+            onMouseEnter={e => { e.currentTarget.style.background = G.charcoal; e.currentTarget.style.color = G.white; }}
+            onMouseLeave={e => { e.currentTarget.style.background = "none"; e.currentTarget.style.color = G.charcoal; }}
+          >Explore All Services</button>
         </div>
-      </section>
+      </div>
+    </section>
 
-      {/* How It Works */}
-      <section className="bg-gradient-to-br from-gray-50 to-violet-50/30 py-20">
-        <div className="max-w-6xl mx-auto px-4">
-          <FadeIn>
-            <div className="text-center mb-12">
-              <p className="text-violet-600 font-semibold text-sm mb-2">SIMPLE PROCESS</p>
-              <h2 className="text-3xl md:text-4xl font-extrabold text-gray-900">How It Works</h2>
-              <p className="text-gray-500 mt-3">Get your appointment booked in four easy steps.</p>
-            </div>
-          </FadeIn>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {steps.map((step, i) => (
-              <FadeIn key={i} delay={i * 80}>
-                <div className="relative text-center group">
-                  <div className="w-16 h-16 mx-auto rounded-2xl bg-white border-2 border-violet-100 flex items-center justify-center text-3xl shadow-sm group-hover:shadow-md group-hover:-translate-y-1 transition-all duration-300 mb-4">
-                    {step.icon}
-                  </div>
-                  <div className="absolute top-8 left-[calc(50%+32px)] hidden lg:block w-full h-0.5 bg-violet-100" style={{ display: i < 3 ? undefined : "none" }} />
-                  <span className="inline-block bg-violet-600 text-white text-xs font-bold w-5 h-5 rounded-full mb-2">{i + 1}</span>
-                  <h3 className="font-bold text-gray-900 mb-1">{step.title}</h3>
-                  <p className="text-sm text-gray-500">{step.desc}</p>
-                </div>
-              </FadeIn>
-            ))}
-          </div>
-          <div className="text-center mt-10">
-            <Button onClick={() => setPage("booking")}>Get Started</Button>
-          </div>
-        </div>
-      </section>
-    </div>
-  );
-}
+    <HowItWorks />
 
-// ─── Services Page ────────────────────────────────────────────────────────────
-function ServicesPage({ setPage, setBookingService }) {
-  return (
-    <div className="max-w-6xl mx-auto px-4 py-16">
-      <FadeIn>
-        <div className="text-center mb-12">
-          <p className="text-violet-600 font-semibold text-sm mb-2">EXPLORE</p>
-          <h1 className="text-4xl font-extrabold text-gray-900">All Services</h1>
-          <p className="text-gray-500 mt-3 max-w-xl mx-auto">Expert care across multiple disciplines. Choose a service to begin your booking.</p>
-        </div>
-      </FadeIn>
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {SERVICES.map((s, i) => (
-          <FadeIn key={s.id} delay={i * 60}>
-            <Card hover className="p-6 flex flex-col group">
-              <div className={cn("w-14 h-14 rounded-2xl bg-gradient-to-br flex items-center justify-center text-3xl mb-5 shadow-md", s.color)}>
-                {s.icon}
-              </div>
-              <h2 className="font-bold text-gray-900 text-lg mb-2">{s.name}</h2>
-              <p className="text-sm text-gray-500 flex-1 mb-4">{s.description}</p>
-              <div className="flex items-center gap-3 text-sm text-gray-600 mb-5">
-                <span className="bg-gray-100 px-3 py-1 rounded-full">⏱ {s.duration}</span>
-                <span className="bg-violet-50 text-violet-700 font-semibold px-3 py-1 rounded-full">{s.price}</span>
-              </div>
-              <Button onClick={() => { setBookingService(s); setPage("booking"); }} className="w-full">
-                Select Service →
-              </Button>
-            </Card>
-          </FadeIn>
+    {/* CTA Band */}
+    <section style={{ padding: "100px 48px", background: G.beige, textAlign: "center" }}>
+      <span className="section-label">Reserve Your Time</span>
+      <span className="gold-line" style={{ margin: "16px auto" }} />
+      <h2 style={{ fontSize: "clamp(32px, 5vw, 54px)", color: G.black, fontWeight: 300, maxWidth: 600, margin: "0 auto 32px" }}>
+        Begin Your Journey to <em style={{ fontStyle: "italic", color: G.goldDark }}>Radiance</em>
+      </h2>
+      <button onClick={() => setPage("booking")} style={{
+        background: G.gold, color: G.white, border: "none",
+        padding: "18px 56px", cursor: "pointer",
+        fontFamily: "'Jost', sans-serif", fontSize: 12,
+        letterSpacing: "0.22em", textTransform: "uppercase", transition: "all 0.3s",
+      }}
+        onMouseEnter={e => { e.currentTarget.style.background = G.goldDark; }}
+        onMouseLeave={e => { e.currentTarget.style.background = G.gold; }}
+      >Book Your Appointment</button>
+    </section>
+  </div>
+);
+
+// ─── Services Page ─────────────────────────────────────────────────────────────
+const ServicesPage = ({ setPage, setBooking }) => (
+  <section style={{ padding: "140px 48px 100px", minHeight: "100vh" }}>
+    <div style={{ maxWidth: 1200, margin: "0 auto" }}>
+      <div style={{ textAlign: "center", marginBottom: 80 }}>
+        <span className="section-label">What We Offer</span>
+        <span className="gold-line" style={{ margin: "16px auto" }} />
+        <h1 style={{ fontSize: "clamp(40px, 6vw, 72px)", fontWeight: 300, color: G.black }}>Our Services</h1>
+        <p style={{ marginTop: 20, fontSize: 15, color: G.mid, maxWidth: 480, margin: "20px auto 0" }}>
+          Each treatment is a carefully orchestrated ritual, designed to restore, renew, and transform.
+        </p>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 1, background: `${G.goldLight}50` }}>
+        {servicesData.map(s => (
+          <ServiceCard key={s.id} s={s} onClick={() => { setBooking(b => ({ ...b, service: s, step: 2 })); setPage("booking"); }} />
         ))}
       </div>
     </div>
-  );
-}
+  </section>
+);
 
-// ─── Providers Page ───────────────────────────────────────────────────────────
-function ProvidersPage() {
+// ─── Providers Page ────────────────────────────────────────────────────────────
+const providersData = [
+  { id: 1, name: "Isabelle Laurent", role: "Senior Esthetician", specialty: "Facial & Skin Therapy", avail: true, initials: "IL", color: "#b5a89a" },
+  { id: 2, name: "Marcus Chen", role: "Master Massage Therapist", specialty: "Deep Tissue & Gold Therapy", avail: true, initials: "MC", color: "#9aab9a" },
+  { id: 3, name: "Sophia Reyes", role: "Holistic Practitioner", specialty: "Body Wraps & Hydrotherapy", avail: false, initials: "SR", color: "#9a9aab" },
+  { id: 4, name: "Alexandre Noir", role: "Scalp & Hair Specialist", specialty: "Scalp Rituals & Treatments", avail: true, initials: "AN", color: "#aba99a" },
+  { id: 5, name: "Mia Sinclair", role: "Wellness Director", specialty: "Bespoke & Signature Journeys", avail: true, initials: "MS", color: "#ab9aa5" },
+  { id: 6, name: "Jin Park", role: "Hydrotherapy Expert", specialty: "Water Therapies & Renewal", avail: false, initials: "JP", color: "#9aabab" },
+];
+
+const ProviderCard = ({ p, onClick, selected }) => {
+  const [hov, setHov] = useState(false);
+  const active = selected || hov;
   return (
-    <div className="max-w-6xl mx-auto px-4 py-16">
-      <FadeIn>
-        <div className="text-center mb-12">
-          <p className="text-violet-600 font-semibold text-sm mb-2">MEET THE TEAM</p>
-          <h1 className="text-4xl font-extrabold text-gray-900">Our Providers</h1>
-          <p className="text-gray-500 mt-3 max-w-xl mx-auto">Skilled professionals dedicated to your health and wellbeing.</p>
-        </div>
-      </FadeIn>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-        {PROVIDERS.map((p, i) => (
-          <FadeIn key={p.id} delay={i * 60}>
-            <Card hover className="p-6 text-center group">
-              <div className={cn("w-20 h-20 mx-auto rounded-full flex items-center justify-center text-2xl font-bold mb-4 group-hover:scale-105 transition-transform duration-300", p.color)}>
-                {p.initials}
-              </div>
-              <h3 className="font-bold text-gray-900 text-lg">{p.name}</h3>
-              <p className="text-sm text-gray-500 mb-3">{p.specialty}</p>
-              <span className={cn("inline-block text-xs font-semibold px-3 py-1 rounded-full", p.available ? "bg-green-100 text-green-700" : "bg-red-100 text-red-600")}>
-                {p.available ? "● Available" : "● Busy"}
-              </span>
-              <div className="mt-4 pt-4 border-t border-gray-100">
-                <p className="text-xs text-gray-400">Specializes in</p>
-                <div className="flex flex-wrap justify-center gap-1 mt-1">
-                  {SERVICES.filter(s => p.serviceIds.includes(s.id)).map(s => (
-                    <span key={s.id} className="text-xs bg-violet-50 text-violet-700 px-2 py-0.5 rounded-full">{s.name}</span>
-                  ))}
-                </div>
-              </div>
-            </Card>
-          </FadeIn>
-        ))}
-      </div>
+    <div onClick={onClick} onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)} style={{
+      background: G.white, border: `1px solid ${active ? G.gold : G.goldLight}`,
+      padding: "40px 32px", textAlign: "center", cursor: onClick ? "pointer" : "default",
+      transition: "all 0.35s ease",
+      transform: active ? "translateY(-4px)" : "none",
+      boxShadow: active ? `0 16px 50px ${G.gold}18` : "none",
+      position: "relative",
+    }}>
+      {selected && <div style={{ position: "absolute", top: 16, right: 16, width: 22, height: 22, background: G.gold, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, color: G.white }}>✓</div>}
+      <div style={{
+        width: 80, height: 80, borderRadius: "50%",
+        background: p.color, margin: "0 auto 20px",
+        display: "flex", alignItems: "center", justifyContent: "center",
+        fontFamily: "'Cormorant Garamond', serif", fontSize: 22, color: G.white,
+        border: `2px solid ${active ? G.gold : "transparent"}`, transition: "border 0.3s",
+        boxShadow: active ? `0 0 0 4px ${G.goldLight}60` : "none",
+      }}>{p.initials}</div>
+      <h3 style={{ fontSize: 20, fontWeight: 400, color: G.black, marginBottom: 4 }}>{p.name}</h3>
+      <p style={{ fontSize: 11, letterSpacing: "0.16em", textTransform: "uppercase", color: G.gold, marginBottom: 8 }}>{p.role}</p>
+      <p style={{ fontSize: 13, color: G.mid, marginBottom: 20 }}>{p.specialty}</p>
+      <span style={{
+        display: "inline-block", padding: "5px 14px", fontSize: 10,
+        letterSpacing: "0.18em", textTransform: "uppercase",
+        background: p.avail ? `${G.gold}15` : `${G.mid}15`,
+        color: p.avail ? G.goldDark : G.mid,
+        border: `1px solid ${p.avail ? G.gold + "50" : G.mid + "50"}`,
+      }}>
+        {p.avail ? "Available" : "Fully Booked"}
+      </span>
     </div>
   );
-}
+};
 
-// ─── Booking Flow ─────────────────────────────────────────────────────────────
-function ProgressBar({ currentStep }) {
-  return (
-    <div className="mb-8">
-      <div className="flex items-center justify-between relative">
-        <div className="absolute top-4 left-0 right-0 h-0.5 bg-gray-200 z-0" />
-        <div className="absolute top-4 left-0 h-0.5 bg-gradient-to-r from-violet-600 to-indigo-500 z-0 transition-all duration-500"
-          style={{ width: `${((currentStep) / (STEPS.length - 1)) * 100}%` }} />
-        {STEPS.map((label, i) => (
-          <div key={label} className="relative z-10 flex flex-col items-center gap-1">
-            <div className={cn(
-              "w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold border-2 transition-all duration-300",
-              i < currentStep ? "bg-violet-600 border-violet-600 text-white" :
-              i === currentStep ? "bg-white border-violet-600 text-violet-700 ring-4 ring-violet-100" :
-              "bg-white border-gray-300 text-gray-400"
-            )}>
-              {i < currentStep ? "✓" : i + 1}
-            </div>
-            <span className={cn("text-xs font-medium hidden sm:block", i <= currentStep ? "text-violet-700" : "text-gray-400")}>{label}</span>
-          </div>
-        ))}
+const ProvidersPage = () => (
+  <section style={{ padding: "140px 48px 100px", minHeight: "100vh" }}>
+    <div style={{ maxWidth: 1200, margin: "0 auto" }}>
+      <div style={{ textAlign: "center", marginBottom: 80 }}>
+        <span className="section-label">Our Team</span>
+        <span className="gold-line" style={{ margin: "16px auto" }} />
+        <h1 style={{ fontSize: "clamp(40px, 6vw, 72px)", fontWeight: 300, color: G.black }}>The Practitioners</h1>
+        <p style={{ marginTop: 20, fontSize: 15, color: G.mid, maxWidth: 500, margin: "20px auto 0" }}>
+          Each specialist is meticulously selected for their mastery, intuition, and devotion to the art of care.
+        </p>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 1, background: `${G.goldLight}50` }}>
+        {providersData.map(p => <ProviderCard key={p.id} p={p} />)}
       </div>
     </div>
-  );
-}
+  </section>
+);
 
-function StepWrapper({ children }) {
-  const v = useAnimatedMount();
-  return (
-    <div className={cn("transition-all duration-500", v ? "opacity-100 translate-x-0" : "opacity-0 translate-x-6")}>
-      {children}
-    </div>
-  );
-}
-
-function Step1({ booking, update, onNext }) {
-  return (
-    <StepWrapper>
-      <h2 className="text-2xl font-bold text-gray-900 mb-2">Choose a Service</h2>
-      <p className="text-gray-500 text-sm mb-6">Select the service you'd like to book.</p>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        {SERVICES.map(s => (
-          <Card key={s.id} hover selected={booking.service?.id === s.id}
-            className="p-4 cursor-pointer" onClick={() => update("service", s)}>
-            <div className="flex items-start gap-3">
-              <div className={cn("w-10 h-10 rounded-xl bg-gradient-to-br flex items-center justify-center text-xl shrink-0", s.color)}>{s.icon}</div>
-              <div>
-                <p className="font-semibold text-gray-900 text-sm">{s.name}</p>
-                <p className="text-xs text-gray-500 mt-0.5">{s.duration} · {s.price}</p>
-              </div>
-              {booking.service?.id === s.id && <span className="ml-auto text-violet-600 text-lg">✓</span>}
-            </div>
-          </Card>
-        ))}
-      </div>
-      <div className="mt-6 flex justify-end">
-        <Button onClick={onNext} disabled={!booking.service}>Continue →</Button>
-      </div>
-    </StepWrapper>
-  );
-}
-
-function Step2({ booking, update, onNext, onBack }) {
-  const eligible = PROVIDERS.filter(p => p.serviceIds.includes(booking.service?.id));
-  return (
-    <StepWrapper>
-      <h2 className="text-2xl font-bold text-gray-900 mb-2">Select a Provider</h2>
-      <p className="text-gray-500 text-sm mb-6">Pick your preferred specialist for <span className="font-semibold text-violet-700">{booking.service?.name}</span>.</p>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        {eligible.map(p => (
-          <Card key={p.id} hover={p.available} selected={booking.provider?.id === p.id}
-            className={cn("p-4", !p.available && "opacity-50 cursor-not-allowed")}
-            onClick={() => p.available && update("provider", p)}>
-            <div className="flex items-center gap-3">
-              <div className={cn("w-12 h-12 rounded-full flex items-center justify-center font-bold shrink-0", p.color)}>{p.initials}</div>
-              <div>
-                <p className="font-semibold text-gray-900 text-sm">{p.name}</p>
-                <p className="text-xs text-gray-500">{p.specialty}</p>
-                <span className={cn("text-xs font-medium", p.available ? "text-green-600" : "text-red-500")}>
-                  {p.available ? "● Available" : "● Busy"}
-                </span>
-              </div>
-              {booking.provider?.id === p.id && <span className="ml-auto text-violet-600 text-lg">✓</span>}
-            </div>
-          </Card>
-        ))}
-      </div>
-      <div className="mt-6 flex justify-between">
-        <Button variant="outline" onClick={onBack}>← Back</Button>
-        <Button onClick={onNext} disabled={!booking.provider}>Continue →</Button>
-      </div>
-    </StepWrapper>
-  );
-}
-
-function getDaysInMonth(year, month) {
-  return new Date(year, month + 1, 0).getDate();
-}
-function getFirstDayOfMonth(year, month) {
-  return new Date(year, month, 1).getDay();
-}
-
-function Step3({ booking, update, onNext, onBack }) {
+// ─── Calendar Picker ───────────────────────────────────────────────────────────
+const CalendarPicker = ({ selectedDate, onSelect }) => {
   const today = new Date();
-  const [viewYear, setViewYear] = useState(today.getFullYear());
-  const [viewMonth, setViewMonth] = useState(today.getMonth());
-  const monthNames = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  const [viewDate, setViewDate] = useState(new Date(today.getFullYear(), today.getMonth(), 1));
 
-  const daysInMonth = getDaysInMonth(viewYear, viewMonth);
-  const firstDay = getFirstDayOfMonth(viewYear, viewMonth);
+  const year = viewDate.getFullYear();
+  const month = viewDate.getMonth();
+  const monthName = viewDate.toLocaleString("default", { month: "long" });
+  const firstDay = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
 
-  const selectDate = (day) => {
-    const d = new Date(viewYear, viewMonth, day);
-    if (d < new Date(today.getFullYear(), today.getMonth(), today.getDate())) return;
-    update("date", d);
-    update("time", null);
+  const cells = [];
+  for (let i = 0; i < firstDay; i++) cells.push(null);
+  for (let d = 1; d <= daysInMonth; d++) cells.push(d);
+
+  const isDisabled = (d) => {
+    if (!d) return true;
+    const dt = new Date(year, month, d);
+    return dt < new Date(today.getFullYear(), today.getMonth(), today.getDate()) || dt.getDay() === 0;
   };
 
-  const prevMonth = () => {
-    if (viewMonth === 0) { setViewMonth(11); setViewYear(y => y - 1); }
-    else setViewMonth(m => m - 1);
-  };
-  const nextMonth = () => {
-    if (viewMonth === 11) { setViewMonth(0); setViewYear(y => y + 1); }
-    else setViewMonth(m => m + 1);
-  };
-
-  const isToday = (d) => d === today.getDate() && viewMonth === today.getMonth() && viewYear === today.getFullYear();
-  const isPast = (d) => new Date(viewYear, viewMonth, d) < new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  const isSelected = (d) => booking.date && booking.date.getDate() === d && booking.date.getMonth() === viewMonth && booking.date.getFullYear() === viewYear;
+  const isSelected = (d) => selectedDate && d &&
+    selectedDate.getFullYear() === year && selectedDate.getMonth() === month && selectedDate.getDate() === d;
 
   return (
-    <StepWrapper>
-      <h2 className="text-2xl font-bold text-gray-900 mb-2">Pick a Date & Time</h2>
-      <p className="text-gray-500 text-sm mb-6">Select your preferred slot.</p>
-
-      <div className="grid md:grid-cols-2 gap-6">
-        {/* Calendar */}
-        <Card className="p-5">
-          <div className="flex items-center justify-between mb-4">
-            <button onClick={prevMonth} className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center text-gray-600 transition-colors">‹</button>
-            <p className="font-semibold text-gray-900 text-sm">{monthNames[viewMonth]} {viewYear}</p>
-            <button onClick={nextMonth} className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center text-gray-600 transition-colors">›</button>
-          </div>
-          <div className="grid grid-cols-7 gap-1 mb-2">
-            {["Su","Mo","Tu","We","Th","Fr","Sa"].map(d => (
-              <div key={d} className="text-center text-xs text-gray-400 font-medium py-1">{d}</div>
-            ))}
-          </div>
-          <div className="grid grid-cols-7 gap-1">
-            {[...Array(firstDay)].map((_, i) => <div key={`e${i}`} />)}
-            {[...Array(daysInMonth)].map((_, i) => {
-              const d = i + 1;
-              const past = isPast(d);
-              const sel = isSelected(d);
-              const tod = isToday(d);
-              return (
-                <button key={d} onClick={() => selectDate(d)} disabled={past}
-                  className={cn(
-                    "h-8 w-full rounded-lg text-xs font-medium transition-all duration-150",
-                    past ? "text-gray-300 cursor-not-allowed" :
-                    sel ? "bg-violet-600 text-white shadow-md" :
-                    tod ? "border-2 border-violet-400 text-violet-700 hover:bg-violet-50" :
-                    "hover:bg-violet-50 text-gray-700"
-                  )}>
-                  {d}
-                </button>
-              );
-            })}
-          </div>
-        </Card>
-
-        {/* Time slots */}
-        <div>
-          <p className="text-sm font-semibold text-gray-700 mb-3">
-            {booking.date ? `Available times — ${booking.date.toDateString()}` : "Select a date first"}
-          </p>
-          <div className="grid grid-cols-2 gap-2">
-            {TIME_SLOTS.map(slot => {
-              const unavail = UNAVAILABLE_SLOTS.includes(slot);
-              const sel = booking.time === slot;
-              return (
-                <button key={slot} disabled={!booking.date || unavail}
-                  onClick={() => update("time", slot)}
-                  className={cn(
-                    "py-2.5 rounded-xl text-sm font-medium transition-all duration-200 border",
-                    unavail ? "border-gray-200 text-gray-300 cursor-not-allowed bg-gray-50" :
-                    !booking.date ? "border-gray-200 text-gray-300 cursor-not-allowed" :
-                    sel ? "border-violet-600 bg-violet-600 text-white shadow-md" :
-                    "border-gray-200 text-gray-700 hover:border-violet-400 hover:text-violet-700 hover:bg-violet-50"
-                  )}>
-                  {unavail ? <s className="text-gray-300">{slot}</s> : slot}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+    <div style={{ background: G.white, border: `1px solid ${G.goldLight}`, padding: "32px" }}>
+      {/* Header */}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 28 }}>
+        <button onClick={() => setViewDate(new Date(year, month - 1, 1))} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 20, color: G.mid, transition: "color 0.2s" }}
+          onMouseEnter={e => e.currentTarget.style.color = G.gold} onMouseLeave={e => e.currentTarget.style.color = G.mid}>‹</button>
+        <span style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 22, color: G.black }}>{monthName} {year}</span>
+        <button onClick={() => setViewDate(new Date(year, month + 1, 1))} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 20, color: G.mid, transition: "color 0.2s" }}
+          onMouseEnter={e => e.currentTarget.style.color = G.gold} onMouseLeave={e => e.currentTarget.style.color = G.mid}>›</button>
       </div>
-
-      <div className="mt-6 flex justify-between">
-        <Button variant="outline" onClick={onBack}>← Back</Button>
-        <Button onClick={onNext} disabled={!booking.date || !booking.time}>Continue →</Button>
+      {/* Day labels */}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", marginBottom: 8 }}>
+        {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map(d => (
+          <div key={d} style={{ textAlign: "center", fontSize: 10, letterSpacing: "0.14em", color: G.mid, padding: "0 0 8px" }}>{d}</div>
+        ))}
       </div>
-    </StepWrapper>
-  );
-}
-
-function Step4({ booking, update, onNext, onBack }) {
-  const [errors, setErrors] = useState({});
-  const validate = () => {
-    const e = {};
-    if (!booking.name?.trim()) e.name = "Name is required";
-    if (!booking.email?.trim() || !/\S+@\S+\.\S+/.test(booking.email)) e.email = "Valid email required";
-    if (!booking.phone?.trim() || !/^\+?[\d\s\-]{7,}$/.test(booking.phone)) e.phone = "Valid phone required";
-    setErrors(e);
-    return Object.keys(e).length === 0;
-  };
-  const handleNext = () => { if (validate()) onNext(); };
-  return (
-    <StepWrapper>
-      <h2 className="text-2xl font-bold text-gray-900 mb-2">Your Details</h2>
-      <p className="text-gray-500 text-sm mb-6">Enter your contact information to complete the booking.</p>
-      <div className="max-w-lg space-y-4">
-        <Input label="Full Name" value={booking.name || ""} onChange={e => update("name", e.target.value)} placeholder="Riya Patel" error={errors.name} required />
-        <Input label="Email Address" type="email" value={booking.email || ""} onChange={e => update("email", e.target.value)} placeholder="riya@example.com" error={errors.email} required />
-        <Input label="Phone Number" type="tel" value={booking.phone || ""} onChange={e => update("phone", e.target.value)} placeholder="+91 98765 43210" error={errors.phone} required />
-        <Input label="Additional Notes (optional)" value={booking.notes || ""} onChange={e => update("notes", e.target.value)} placeholder="Anything we should know?" />
+      {/* Days */}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 4 }}>
+        {cells.map((d, i) => (
+          <button key={i} disabled={isDisabled(d)} onClick={() => d && !isDisabled(d) && onSelect(new Date(year, month, d))} style={{
+            aspectRatio: "1", display: "flex", alignItems: "center", justifyContent: "center",
+            fontSize: 13, fontFamily: "'Jost', sans-serif", fontWeight: 300,
+            background: isSelected(d) ? G.gold : "transparent",
+            color: !d ? "transparent" : isDisabled(d) ? `${G.mid}40` : isSelected(d) ? G.white : G.charcoal,
+            border: isSelected(d) ? `1px solid ${G.gold}` : "1px solid transparent",
+            cursor: d && !isDisabled(d) ? "pointer" : "default",
+            transition: "all 0.2s",
+          }}
+            onMouseEnter={e => { if (d && !isDisabled(d) && !isSelected(d)) { e.currentTarget.style.background = `${G.gold}20`; e.currentTarget.style.borderColor = G.gold; } }}
+            onMouseLeave={e => { if (!isSelected(d)) { e.currentTarget.style.background = "transparent"; e.currentTarget.style.borderColor = "transparent"; } }}
+          >{d || ""}</button>
+        ))}
       </div>
-      <div className="mt-6 flex justify-between">
-        <Button variant="outline" onClick={onBack}>← Back</Button>
-        <Button onClick={handleNext}>Review Booking →</Button>
-      </div>
-    </StepWrapper>
-  );
-}
-
-function Step5({ booking, onConfirm, onBack, loading, success }) {
-  if (success) {
-    return (
-      <StepWrapper>
-        <div className="text-center py-16">
-          <div className="w-20 h-20 mx-auto rounded-full bg-green-100 flex items-center justify-center text-4xl mb-6 animate-bounce">✅</div>
-          <h2 className="text-3xl font-extrabold text-gray-900 mb-3">Booking Confirmed!</h2>
-          <p className="text-gray-500 max-w-sm mx-auto">Your appointment has been booked. A confirmation has been sent to <strong>{booking.email}</strong>.</p>
-          <div className="mt-8 inline-block bg-violet-50 border border-violet-200 rounded-2xl px-6 py-4 text-sm text-left">
-            <p><span className="text-gray-500">Service:</span> <strong>{booking.service?.name}</strong></p>
-            <p className="mt-1"><span className="text-gray-500">Provider:</span> <strong>{booking.provider?.name}</strong></p>
-            <p className="mt-1"><span className="text-gray-500">Date:</span> <strong>{booking.date?.toDateString()}</strong></p>
-            <p className="mt-1"><span className="text-gray-500">Time:</span> <strong>{booking.time}</strong></p>
-          </div>
-        </div>
-      </StepWrapper>
-    );
-  }
-
-  return (
-    <StepWrapper>
-      <h2 className="text-2xl font-bold text-gray-900 mb-2">Confirm Your Booking</h2>
-      <p className="text-gray-500 text-sm mb-6">Please review your details before confirming.</p>
-      <Card className="p-6 max-w-lg">
-        <div className="space-y-3 text-sm">
-          {[
-            ["Service", `${booking.service?.icon} ${booking.service?.name}`],
-            ["Provider", booking.provider?.name],
-            ["Date", booking.date?.toDateString()],
-            ["Time", booking.time],
-            ["Price", booking.service?.price],
-            ["Name", booking.name],
-            ["Email", booking.email],
-            ["Phone", booking.phone],
-            ...(booking.notes ? [["Notes", booking.notes]] : []),
-          ].map(([k, v]) => (
-            <div key={k} className="flex justify-between py-2 border-b border-gray-100 last:border-0">
-              <span className="text-gray-500 font-medium">{k}</span>
-              <span className="text-gray-900 font-semibold text-right max-w-xs">{v}</span>
-            </div>
-          ))}
-        </div>
-      </Card>
-      <div className="mt-6 flex justify-between">
-        <Button variant="outline" onClick={onBack}>← Edit Details</Button>
-        <Button onClick={onConfirm} disabled={loading}>
-          {loading ? "Confirming…" : "Confirm Booking ✓"}
-        </Button>
-      </div>
-    </StepWrapper>
-  );
-}
-
-function BookingPage({ initialService }) {
-  const emptyBooking = { service: initialService || null, provider: null, date: null, time: null, name: "", email: "", phone: "", notes: "" };
-  const [step, setStep] = useState(initialService ? 1 : 0);
-  const [booking, setBooking] = useState(emptyBooking);
-  const [loading, setLoading] = useState(false);
-  const [success, setSuccess] = useState(false);
-
-  const update = useCallback((key, val) => setBooking(b => ({ ...b, [key]: val })), []);
-  const next = () => setStep(s => s + 1);
-  const back = () => setStep(s => s - 1);
-
-  const confirm = () => {
-    setLoading(true);
-    setTimeout(() => { setLoading(false); setSuccess(true); }, 1600);
-  };
-
-  return (
-    <div className="max-w-3xl mx-auto px-4 py-16">
-      <FadeIn>
-        <div className="text-center mb-10">
-          <p className="text-violet-600 font-semibold text-sm mb-2">BOOK APPOINTMENT</p>
-          <h1 className="text-4xl font-extrabold text-gray-900">Schedule Your Visit</h1>
-        </div>
-      </FadeIn>
-      <Card className="p-6 md:p-10">
-        {!success && <ProgressBar currentStep={step} />}
-        {step === 0 && <Step1 booking={booking} update={update} onNext={next} />}
-        {step === 1 && <Step2 booking={booking} update={update} onNext={next} onBack={back} />}
-        {step === 2 && <Step3 booking={booking} update={update} onNext={next} onBack={back} />}
-        {step === 3 && <Step4 booking={booking} update={update} onNext={next} onBack={back} />}
-        {step === 4 && <Step5 booking={booking} onConfirm={confirm} onBack={back} loading={loading} success={success} />}
-      </Card>
     </div>
   );
-}
+};
 
-// ─── Contact Page ─────────────────────────────────────────────────────────────
-function ContactPage({ showToast }) {
-  const [form, setForm] = useState({ name: "", email: "", message: "" });
-  const [errors, setErrors] = useState({});
-  const [sent, setSent] = useState(false);
+const timeSlots = ["09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "13:00", "13:30", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00"];
+const unavailable = ["10:30", "13:30", "16:00"];
 
-  const validate = () => {
-    const e = {};
-    if (!form.name.trim()) e.name = "Name is required";
-    if (!form.email.trim() || !/\S+@\S+\.\S+/.test(form.email)) e.email = "Valid email required";
-    if (!form.message.trim()) e.message = "Message is required";
-    setErrors(e);
-    return Object.keys(e).length === 0;
+// ─── Booking Flow ──────────────────────────────────────────────────────────────
+const BookingPage = ({ booking, setBooking, showToast }) => {
+  const step = booking.step || 1;
+  const steps = ["Service", "Provider", "Date & Time", "Your Details", "Confirm"];
+
+  const setStep = (s) => setBooking(b => ({ ...b, step: s }));
+
+  const canNext = () => {
+    if (step === 1) return !!booking.service;
+    if (step === 2) return !!booking.provider;
+    if (step === 3) return !!booking.date && !!booking.time;
+    if (step === 4) return booking.name && booking.email && booking.phone;
+    return true;
   };
 
-  const submit = () => {
-    if (!validate()) return;
-    setSent(true);
-    showToast("Message sent! We'll be in touch soon.");
-    setForm({ name: "", email: "", message: "" });
-    setTimeout(() => setSent(false), 3000);
+  const handleConfirm = () => {
+    setBooking(b => ({ ...b, confirmed: true }));
+    showToast("Your appointment has been confirmed. A confirmation email is on its way.");
   };
+
+  if (booking.confirmed) return <ConfirmationSuccess booking={booking} setBooking={setBooking} />;
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-16">
-      <FadeIn>
-        <div className="text-center mb-12">
-          <p className="text-violet-600 font-semibold text-sm mb-2">GET IN TOUCH</p>
-          <h1 className="text-4xl font-extrabold text-gray-900">Contact Us</h1>
-          <p className="text-gray-500 mt-3">Have questions? We'd love to hear from you.</p>
+    <section style={{ padding: "120px 48px 80px", minHeight: "100vh" }}>
+      <div style={{ maxWidth: 900, margin: "0 auto" }}>
+        {/* Title */}
+        <div style={{ textAlign: "center", marginBottom: 64 }}>
+          <span className="section-label">Reserve</span>
+          <span className="gold-line" style={{ margin: "16px auto" }} />
+          <h1 style={{ fontSize: "clamp(36px, 5vw, 60px)", fontWeight: 300, color: G.black }}>Book Your Appointment</h1>
         </div>
-      </FadeIn>
-      <div className="grid md:grid-cols-2 gap-10">
-        <FadeIn delay={100}>
-          <Card className="p-8 h-full">
-            <h2 className="text-xl font-bold text-gray-900 mb-6">Send a Message</h2>
-            <div className="space-y-4">
-              <Input label="Your Name" value={form.name} onChange={e => setForm(f => ({...f, name: e.target.value}))} placeholder="Riya Patel" error={errors.name} required />
-              <Input label="Email Address" type="email" value={form.email} onChange={e => setForm(f => ({...f, email: e.target.value}))} placeholder="riya@example.com" error={errors.email} required />
-              <Textarea label="Your Message" value={form.message} onChange={e => setForm(f => ({...f, message: e.target.value}))} placeholder="How can we help you?" error={errors.message} required />
-              <Button onClick={submit} className="w-full">
-                {sent ? "✓ Sent!" : "Send Message"}
-              </Button>
-            </div>
-          </Card>
-        </FadeIn>
-        <FadeIn delay={200}>
-          <div className="space-y-6">
-            <Card className="p-6">
-              <h2 className="text-lg font-bold text-gray-900 mb-4">Business Hours</h2>
-              <div className="space-y-2 text-sm">
-                {[["Monday – Friday","9:00 AM – 6:00 PM"],["Saturday","10:00 AM – 4:00 PM"],["Sunday","Closed"]].map(([day, hours]) => (
-                  <div key={day} className="flex justify-between">
-                    <span className="text-gray-600">{day}</span>
-                    <span className={cn("font-medium", hours === "Closed" ? "text-red-500" : "text-gray-900")}>{hours}</span>
-                  </div>
+
+        {/* Progress bar */}
+        <div style={{ display: "flex", alignItems: "center", marginBottom: 72, position: "relative" }}>
+          {steps.map((s, i) => {
+            const n = i + 1;
+            const done = step > n;
+            const active = step === n;
+            return (
+              <div key={s} style={{ display: "flex", alignItems: "center", flex: i < steps.length - 1 ? 1 : "none" }}>
+                <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
+                  <div onClick={() => done && setStep(n)} style={{
+                    width: 36, height: 36, borderRadius: "50%",
+                    background: done ? G.gold : active ? G.charcoal : G.white,
+                    border: `1px solid ${done || active ? (done ? G.gold : G.charcoal) : G.goldLight}`,
+                    display: "flex", alignItems: "center", justifyContent: "center",
+                    color: done || active ? G.white : G.mid,
+                    fontSize: done ? 14 : 12, fontFamily: "'Jost', sans-serif",
+                    cursor: done ? "pointer" : "default", transition: "all 0.3s",
+                  }}>{done ? "✓" : n}</div>
+                  <span style={{ fontSize: 10, letterSpacing: "0.14em", textTransform: "uppercase", color: active ? G.charcoal : G.mid, whiteSpace: "nowrap" }}>{s}</span>
+                </div>
+                {i < steps.length - 1 && (
+                  <div style={{ flex: 1, height: 1, background: done ? G.gold : `${G.goldLight}80`, margin: "0 8px", marginBottom: 24, transition: "background 0.5s" }} />
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Step Content */}
+        <div className="scale-in" key={step} style={{ animation: "scaleIn 0.4s ease both" }}>
+          {step === 1 && (
+            <div>
+              <h2 style={{ fontSize: 28, fontWeight: 300, color: G.black, marginBottom: 8, textAlign: "center" }}>Choose Your Treatment</h2>
+              <p style={{ textAlign: "center", color: G.mid, fontSize: 13, marginBottom: 40 }}>Select the experience that calls to you</p>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 1, background: `${G.goldLight}40` }}>
+                {servicesData.map(s => (
+                  <ServiceCard key={s.id} s={s} minimal onClick={() => setBooking(b => ({ ...b, service: s }))} selected={booking.service?.id === s.id} />
                 ))}
               </div>
-            </Card>
-            <Card className="p-6">
-              <h2 className="text-lg font-bold text-gray-900 mb-4">Find Us</h2>
-              <div className="bg-gradient-to-br from-violet-50 to-indigo-100 rounded-xl h-44 flex items-center justify-center text-gray-500 text-sm border border-violet-200">
-                📍 123 Wellness Ave, Bengaluru, Karnataka 560001
+            </div>
+          )}
+
+          {step === 2 && (
+            <div>
+              <h2 style={{ fontSize: 28, fontWeight: 300, color: G.black, marginBottom: 8, textAlign: "center" }}>Select Your Practitioner</h2>
+              <p style={{ textAlign: "center", color: G.mid, fontSize: 13, marginBottom: 40 }}>Each specialist is a master of their craft</p>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 1, background: `${G.goldLight}40` }}>
+                {providersData.filter(p => p.avail).map(p => (
+                  <ProviderCard key={p.id} p={p} selected={booking.provider?.id === p.id}
+                    onClick={() => setBooking(b => ({ ...b, provider: p }))} />
+                ))}
               </div>
-              <div className="mt-4 space-y-2 text-sm text-gray-600">
-                <p>📞 +91 98765 43210</p>
-                <p>📧 hello@appobook.in</p>
+            </div>
+          )}
+
+          {step === 3 && (
+            <div>
+              <h2 style={{ fontSize: 28, fontWeight: 300, color: G.black, marginBottom: 8, textAlign: "center" }}>Select Date & Time</h2>
+              <p style={{ textAlign: "center", color: G.mid, fontSize: 13, marginBottom: 40 }}>Choose a moment that is yours</p>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 32 }}>
+                <CalendarPicker selectedDate={booking.date} onSelect={d => setBooking(b => ({ ...b, date: d }))} />
+                <div>
+                  <p style={{ fontSize: 11, letterSpacing: "0.18em", textTransform: "uppercase", color: G.gold, marginBottom: 20 }}>Available Times</p>
+                  {booking.date ? (
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
+                      {timeSlots.map(t => {
+                        const busy = unavailable.includes(t);
+                        const sel = booking.time === t;
+                        return (
+                          <button key={t} disabled={busy} onClick={() => !busy && setBooking(b => ({ ...b, time: t }))} style={{
+                            padding: "12px 6px", fontSize: 12, fontFamily: "'Jost', sans-serif",
+                            background: sel ? G.gold : busy ? `${G.mid}08` : G.white,
+                            border: `1px solid ${sel ? G.gold : busy ? `${G.mid}30` : G.goldLight}`,
+                            color: sel ? G.white : busy ? `${G.mid}50` : G.charcoal,
+                            cursor: busy ? "not-allowed" : "pointer", transition: "all 0.2s",
+                            textDecoration: busy ? "line-through" : "none",
+                          }}
+                            onMouseEnter={e => { if (!busy && !sel) { e.currentTarget.style.borderColor = G.gold; e.currentTarget.style.background = `${G.gold}10`; } }}
+                            onMouseLeave={e => { if (!sel) { e.currentTarget.style.borderColor = G.goldLight; e.currentTarget.style.background = G.white; } }}
+                          >{t}</button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div style={{ padding: "48px 24px", textAlign: "center", border: `1px dashed ${G.goldLight}`, color: G.mid, fontSize: 13 }}>
+                      Please select a date first
+                    </div>
+                  )}
+                </div>
               </div>
-            </Card>
+            </div>
+          )}
+
+          {step === 4 && (
+            <div style={{ maxWidth: 560, margin: "0 auto" }}>
+              <h2 style={{ fontSize: 28, fontWeight: 300, color: G.black, marginBottom: 8, textAlign: "center" }}>Your Details</h2>
+              <p style={{ textAlign: "center", color: G.mid, fontSize: 13, marginBottom: 48 }}>So we can personalise your experience</p>
+              {[["Full Name", "name", "text", "e.g. Isabella Moore"],
+                ["Email Address", "email", "email", "your@email.com"],
+                ["Phone Number", "phone", "tel", "+1 (555) 000-0000"],
+                ["Special Requests", "notes", "text", "Any preferences, allergies, or requests..."]].map(([label, field, type, ph]) => (
+                <div key={field} style={{ marginBottom: 28 }}>
+                  <label style={{ display: "block", fontSize: 10, letterSpacing: "0.2em", textTransform: "uppercase", color: G.mid, marginBottom: 10 }}>{label}</label>
+                  <input type={type} placeholder={ph} value={booking[field] || ""} onChange={e => setBooking(b => ({ ...b, [field]: e.target.value }))} style={{
+                    width: "100%", padding: "14px 18px", border: `1px solid ${G.goldLight}`,
+                    background: G.white, color: G.charcoal, fontSize: 14,
+                    fontFamily: "'Jost', sans-serif", fontWeight: 300, outline: "none",
+                    transition: "border 0.2s",
+                  }}
+                    onFocus={e => e.currentTarget.style.borderColor = G.gold}
+                    onBlur={e => e.currentTarget.style.borderColor = G.goldLight}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+
+          {step === 5 && (
+            <div style={{ maxWidth: 580, margin: "0 auto" }}>
+              <h2 style={{ fontSize: 28, fontWeight: 300, color: G.black, marginBottom: 48, textAlign: "center" }}>Review & Confirm</h2>
+              <div style={{ background: G.white, border: `1px solid ${G.goldLight}`, padding: "40px" }}>
+                <div style={{ borderBottom: `1px solid ${G.goldLight}40`, paddingBottom: 24, marginBottom: 24 }}>
+                  <div style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 13, letterSpacing: "0.14em", textTransform: "uppercase", color: G.gold, marginBottom: 16 }}>Your Appointment</div>
+                  {[
+                    ["Service", booking.service?.name, booking.service?.price],
+                    ["Duration", booking.service?.duration],
+                    ["Practitioner", booking.provider?.name],
+                    ["Date", booking.date?.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" })],
+                    ["Time", booking.time],
+                  ].map(([k, v, extra]) => v && (
+                    <div key={k} style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 14 }}>
+                      <span style={{ fontSize: 11, letterSpacing: "0.14em", textTransform: "uppercase", color: G.mid }}>{k}</span>
+                      <span style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 17, color: G.black }}>
+                        {v} {extra && <span style={{ color: G.goldDark }}>{extra}</span>}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <div>
+                  <div style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 13, letterSpacing: "0.14em", textTransform: "uppercase", color: G.gold, marginBottom: 16 }}>Guest Details</div>
+                  {[["Name", booking.name], ["Email", booking.email], ["Phone", booking.phone]].map(([k, v]) => v && (
+                    <div key={k} style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 14 }}>
+                      <span style={{ fontSize: 11, letterSpacing: "0.14em", textTransform: "uppercase", color: G.mid }}>{k}</span>
+                      <span style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 17, color: G.black }}>{v}</span>
+                    </div>
+                  ))}
+                  {booking.notes && (
+                    <div style={{ marginTop: 16, padding: "14px 16px", background: `${G.gold}08`, borderLeft: `2px solid ${G.gold}`, fontSize: 13, color: G.mid }}>
+                      {booking.notes}
+                    </div>
+                  )}
+                </div>
+              </div>
+              <button onClick={handleConfirm} style={{
+                width: "100%", marginTop: 28, padding: "18px", background: G.gold,
+                border: "none", color: G.white, cursor: "pointer",
+                fontFamily: "'Jost', sans-serif", fontSize: 12, letterSpacing: "0.22em",
+                textTransform: "uppercase", transition: "all 0.3s",
+                animation: "goldPulse 2s infinite",
+              }}
+                onMouseEnter={e => { e.currentTarget.style.background = G.goldDark; }}
+                onMouseLeave={e => { e.currentTarget.style.background = G.gold; }}
+              >Confirm My Appointment</button>
+            </div>
+          )}
+        </div>
+
+        {/* Navigation */}
+        {step < 5 && (
+          <div style={{ display: "flex", justifyContent: "space-between", marginTop: 64 }}>
+            {step > 1 ? (
+              <button onClick={() => setStep(step - 1)} style={{
+                background: "none", border: `1px solid ${G.goldLight}`, color: G.mid,
+                padding: "12px 32px", cursor: "pointer",
+                fontFamily: "'Jost', sans-serif", fontSize: 11, letterSpacing: "0.2em", textTransform: "uppercase",
+                transition: "all 0.2s",
+              }}
+                onMouseEnter={e => { e.currentTarget.style.borderColor = G.gold; e.currentTarget.style.color = G.goldDark; }}
+                onMouseLeave={e => { e.currentTarget.style.borderColor = G.goldLight; e.currentTarget.style.color = G.mid; }}
+              >← Back</button>
+            ) : <div />}
+            <button disabled={!canNext()} onClick={() => setStep(step + 1)} style={{
+              background: canNext() ? G.charcoal : `${G.mid}30`,
+              border: "none", color: canNext() ? G.white : G.mid,
+              padding: "14px 48px", cursor: canNext() ? "pointer" : "not-allowed",
+              fontFamily: "'Jost', sans-serif", fontSize: 11, letterSpacing: "0.2em",
+              textTransform: "uppercase", transition: "all 0.3s",
+            }}
+              onMouseEnter={e => { if (canNext()) e.currentTarget.style.background = G.gold; }}
+              onMouseLeave={e => { if (canNext()) e.currentTarget.style.background = G.charcoal; }}
+            >Continue →</button>
           </div>
-        </FadeIn>
+        )}
+      </div>
+    </section>
+  );
+};
+
+// ─── Confirmation Success ──────────────────────────────────────────────────────
+const ConfirmationSuccess = ({ booking, setBooking }) => (
+  <section style={{ padding: "140px 48px", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
+    <div className="scale-in" style={{ textAlign: "center", maxWidth: 560 }}>
+      {/* Animated check */}
+      <div style={{ width: 90, height: 90, borderRadius: "50%", border: `2px solid ${G.gold}`, margin: "0 auto 40px", display: "flex", alignItems: "center", justifyContent: "center", animation: "goldPulse 2s 3" }}>
+        <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
+          <path d="M8 21 L17 30 L32 12" stroke={G.gold} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+            strokeDasharray="60" strokeDashoffset="0" style={{ animation: "checkDraw 0.8s ease 0.3s both" }} />
+        </svg>
+      </div>
+      <span className="section-label">Booking Confirmed</span>
+      <span className="gold-line" style={{ margin: "16px auto" }} />
+      <h1 style={{ fontSize: "clamp(36px, 5vw, 58px)", fontWeight: 300, color: G.black, marginBottom: 16 }}>
+        We Look Forward to<br /><em style={{ fontStyle: "italic", color: G.goldDark }}>Welcoming You</em>
+      </h1>
+      <p style={{ fontSize: 14, color: G.mid, lineHeight: 1.9, marginBottom: 48 }}>
+        Your appointment has been reserved. A confirmation has been sent to <strong style={{ color: G.charcoal }}>{booking.email}</strong>.
+      </p>
+
+      <div style={{ background: G.white, border: `1px solid ${G.goldLight}`, padding: "32px", marginBottom: 40, textAlign: "left" }}>
+        {[
+          [booking.service?.icon, booking.service?.name, booking.service?.price],
+        ].map(([icon, name, price]) => (
+          <div key={name} style={{ display: "flex", justifyContent: "space-between", marginBottom: 20, paddingBottom: 20, borderBottom: `1px solid ${G.goldLight}40` }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+              <span style={{ fontSize: 20, color: G.gold }}>{icon}</span>
+              <span style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 20 }}>{name}</span>
+            </div>
+            <span style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 22, color: G.goldDark }}>{price}</span>
+          </div>
+        ))}
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          {[
+            ["Practitioner", booking.provider?.name],
+            ["Date", booking.date?.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })],
+            ["Time", booking.time],
+          ].map(([k, v]) => v && (
+            <div key={k} style={{ display: "flex", justifyContent: "space-between" }}>
+              <span style={{ fontSize: 11, letterSpacing: "0.16em", textTransform: "uppercase", color: G.mid }}>{k}</span>
+              <span style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 16 }}>{v}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <button onClick={() => setBooking({ step: 1 })} style={{
+        background: "none", border: `1px solid ${G.charcoal}`, color: G.charcoal,
+        padding: "14px 40px", cursor: "pointer",
+        fontFamily: "'Jost', sans-serif", fontSize: 11, letterSpacing: "0.2em", textTransform: "uppercase",
+        transition: "all 0.3s",
+      }}
+        onMouseEnter={e => { e.currentTarget.style.background = G.charcoal; e.currentTarget.style.color = G.white; }}
+        onMouseLeave={e => { e.currentTarget.style.background = "none"; e.currentTarget.style.color = G.charcoal; }}
+      >Book Another Appointment</button>
+    </div>
+  </section>
+);
+
+// ─── Contact Page ──────────────────────────────────────────────────────────────
+const ContactPage = ({ showToast }) => {
+  const [form, setForm] = useState({ name: "", email: "", message: "" });
+  const [sending, setSending] = useState(false);
+
+  const handleSend = () => {
+    if (!form.name || !form.email || !form.message) return;
+    setSending(true);
+    setTimeout(() => {
+      setSending(false);
+      setForm({ name: "", email: "", message: "" });
+      showToast("Message received. We will be in touch shortly.");
+    }, 1200);
+  };
+
+  return (
+    <section style={{ padding: "140px 48px 100px", minHeight: "100vh" }}>
+      <div style={{ maxWidth: 1100, margin: "0 auto" }}>
+        <div style={{ textAlign: "center", marginBottom: 80 }}>
+          <span className="section-label">Get in Touch</span>
+          <span className="gold-line" style={{ margin: "16px auto" }} />
+          <h1 style={{ fontSize: "clamp(40px, 6vw, 72px)", fontWeight: 300, color: G.black }}>Contact Us</h1>
+        </div>
+
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 1, background: `${G.goldLight}40` }}>
+          {/* Info */}
+          <div style={{ background: G.charcoal, padding: "64px 56px" }}>
+            <h3 style={{ fontSize: 28, fontWeight: 300, color: G.white, marginBottom: 40 }}>Visit Aurum</h3>
+            {[
+              ["Location", "14 Rue de la Paix\nParis 75001, France"],
+              ["Hours", "Mon — Sat: 9:00 — 20:00\nSunday: 10:00 — 18:00"],
+              ["Telephone", "+33 1 42 00 00 00"],
+              ["Email", "reserve@aurumatelier.com"],
+            ].map(([k, v]) => (
+              <div key={k} style={{ marginBottom: 36 }}>
+                <div style={{ fontSize: 10, letterSpacing: "0.22em", textTransform: "uppercase", color: G.gold, marginBottom: 10 }}>{k}</div>
+                <div style={{ fontSize: 14, color: `${G.white}80`, lineHeight: 1.8, whiteSpace: "pre-line" }}>{v}</div>
+              </div>
+            ))}
+            {/* Map placeholder */}
+            <div style={{ height: 160, background: `${G.gold}15`, border: `1px solid ${G.gold}30`, display: "flex", alignItems: "center", justifyContent: "center", marginTop: 16 }}>
+              <span style={{ fontSize: 11, letterSpacing: "0.2em", textTransform: "uppercase", color: `${G.gold}80` }}>◈ Paris, France</span>
+            </div>
+          </div>
+
+          {/* Form */}
+          <div style={{ background: G.white, padding: "64px 56px" }}>
+            <h3 style={{ fontSize: 28, fontWeight: 300, color: G.black, marginBottom: 40 }}>Send a Message</h3>
+            {[["Your Name", "name", "text"], ["Email Address", "email", "email"]].map(([label, field, type]) => (
+              <div key={field} style={{ marginBottom: 24 }}>
+                <label style={{ display: "block", fontSize: 10, letterSpacing: "0.2em", textTransform: "uppercase", color: G.mid, marginBottom: 10 }}>{label}</label>
+                <input type={type} value={form[field]} onChange={e => setForm(f => ({ ...f, [field]: e.target.value }))} style={{
+                  width: "100%", padding: "13px 16px", border: `1px solid ${G.goldLight}`,
+                  background: G.cream, color: G.charcoal, fontSize: 14, fontFamily: "'Jost', sans-serif", fontWeight: 300, outline: "none", transition: "border 0.2s",
+                }}
+                  onFocus={e => e.currentTarget.style.borderColor = G.gold}
+                  onBlur={e => e.currentTarget.style.borderColor = G.goldLight}
+                />
+              </div>
+            ))}
+            <div style={{ marginBottom: 36 }}>
+              <label style={{ display: "block", fontSize: 10, letterSpacing: "0.2em", textTransform: "uppercase", color: G.mid, marginBottom: 10 }}>Message</label>
+              <textarea rows={5} value={form.message} onChange={e => setForm(f => ({ ...f, message: e.target.value }))} style={{
+                width: "100%", padding: "13px 16px", border: `1px solid ${G.goldLight}`,
+                background: G.cream, color: G.charcoal, fontSize: 14, fontFamily: "'Jost', sans-serif",
+                fontWeight: 300, outline: "none", resize: "none", transition: "border 0.2s",
+              }}
+                onFocus={e => e.currentTarget.style.borderColor = G.gold}
+                onBlur={e => e.currentTarget.style.borderColor = G.goldLight}
+              />
+            </div>
+            <button onClick={handleSend} disabled={sending} style={{
+              width: "100%", padding: "16px", background: sending ? G.gold : G.charcoal,
+              border: "none", color: G.white, cursor: "pointer",
+              fontFamily: "'Jost', sans-serif", fontSize: 11, letterSpacing: "0.22em",
+              textTransform: "uppercase", transition: "all 0.3s",
+            }}
+              onMouseEnter={e => { if (!sending) e.currentTarget.style.background = G.gold; }}
+              onMouseLeave={e => { if (!sending) e.currentTarget.style.background = G.charcoal; }}
+            >{sending ? "Sending..." : "Send Message →"}</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+};
+
+// ─── Footer ────────────────────────────────────────────────────────────────────
+const Footer = ({ setPage }) => (
+  <footer style={{ background: G.black, color: G.white, padding: "80px 48px 40px" }}>
+    <div style={{ maxWidth: 1200, margin: "0 auto" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr 1fr", gap: 48, marginBottom: 64 }}>
+        <div>
+          <div style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 28, letterSpacing: "0.1em", marginBottom: 6 }}>AURUM</div>
+          <div style={{ fontSize: 9, letterSpacing: "0.28em", color: G.gold, marginBottom: 20, textTransform: "uppercase" }}>Atelier & Spa</div>
+          <p style={{ fontSize: 13, color: `${G.white}50`, lineHeight: 1.9, maxWidth: 260 }}>
+            A sanctuary of luxury and wellness in the heart of Paris. Where the exceptional becomes routine.
+          </p>
+        </div>
+        {[
+          ["Navigate", [["Home", "home"], ["Services", "services"], ["Providers", "providers"], ["Contact", "contact"]]],
+          ["Treatments", [["Royal Facial"], ["Gold Massage"], ["Silk Wrap"], ["Hydrotherapy"]]],
+          ["Visit Us", [["14 Rue de la Paix"], ["Paris, France"], ["+33 1 42 00 00 00"], ["reserve@aurumatelier.com"]]],
+        ].map(([title, items]) => (
+          <div key={title}>
+            <div style={{ fontSize: 10, letterSpacing: "0.22em", textTransform: "uppercase", color: G.gold, marginBottom: 24 }}>{title}</div>
+            {items.map(([label, pageKey]) => (
+              <div key={label} style={{ marginBottom: 12 }}>
+                {pageKey ? (
+                  <button onClick={() => setPage(pageKey)} style={{ background: "none", border: "none", color: `${G.white}60`, fontSize: 13, cursor: "pointer", transition: "color 0.2s", fontFamily: "'Jost', sans-serif", letterSpacing: "0.04em" }}
+                    onMouseEnter={e => e.currentTarget.style.color = G.gold}
+                    onMouseLeave={e => e.currentTarget.style.color = `${G.white}60`}
+                  >{label}</button>
+                ) : (
+                  <span style={{ color: `${G.white}60`, fontSize: 13 }}>{label}</span>
+                )}
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+      <div style={{ borderTop: `1px solid ${G.white}10`, paddingTop: 32, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <span style={{ fontSize: 11, color: `${G.white}30`, letterSpacing: "0.1em" }}>© 2025 Aurum Atelier & Spa. All rights reserved.</span>
+        <span style={{ fontSize: 20, color: `${G.gold}60` }}>✦</span>
       </div>
     </div>
-  );
-}
+  </footer>
+);
 
-// ─── App Root ─────────────────────────────────────────────────────────────────
+// ─── App ───────────────────────────────────────────────────────────────────────
 export default function App() {
   const [page, setPage] = useState("home");
-  const [bookingService, setBookingService] = useState(null);
+  const [booking, setBooking] = useState({ step: 1 });
   const [toast, setToast] = useState(null);
 
   const showToast = (msg) => setToast(msg);
-  const navigate = (p) => { setPage(p); window.scrollTo({ top: 0, behavior: "smooth" }); };
 
-  const handleSetBookingService = (s) => {
-    setBookingService(s);
-    navigate("booking");
+  // Scroll to top on page change
+  useEffect(() => { window.scrollTo({ top: 0, behavior: "smooth" }); }, [page]);
+
+  const navigateTo = (p) => {
+    if (p === "booking" && booking.confirmed) setBooking({ step: 1 });
+    setPage(p);
   };
 
-  useEffect(() => {
-    if (page !== "booking") setBookingService(null);
-  }, [page]);
-
   return (
-    <div className="min-h-screen bg-gray-50 font-sans">
-      <Navbar page={page} setPage={navigate} />
-      <main>
-        {page === "home" && <HomePage setPage={navigate} />}
-        {page === "services" && <ServicesPage setPage={navigate} setBookingService={handleSetBookingService} />}
+    <>
+      <GlobalStyle />
+      <Navbar page={page} setPage={navigateTo} />
+      <main className="fade-in">
+        {page === "home" && <HomePage setPage={navigateTo} setBooking={setBooking} />}
+        {page === "services" && <ServicesPage setPage={navigateTo} setBooking={setBooking} />}
         {page === "providers" && <ProvidersPage />}
-        {page === "booking" && <BookingPage key={bookingService?.id} initialService={bookingService} />}
+        {page === "booking" && <BookingPage booking={booking} setBooking={setBooking} showToast={showToast} />}
         {page === "contact" && <ContactPage showToast={showToast} />}
       </main>
-      <Footer setPage={navigate} />
-      {toast && <Toast message={toast} onClose={() => setToast(null)} />}
-    </div>
+      <Footer setPage={navigateTo} />
+      {toast && <Toast msg={toast} onClose={() => setToast(null)} />}
+    </>
   );
 }
